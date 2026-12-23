@@ -617,7 +617,7 @@ export const FlashcardDeck: React.FC<FlashcardDeckProps> = ({ unit, srs, pet, on
             }}
             title="Mở nhanh Bảng IPA bấm nghe & mẹo ghép vần"
           >
-            <Volume2 size={15} /> 🔤 Bảng IPA
+            🔤 Bảng IPA
           </button>
         </div>
 

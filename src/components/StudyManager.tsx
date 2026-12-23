@@ -255,18 +255,18 @@ export const StudyManager: React.FC<StudyManagerProps> = ({
     <div className="study-manager">
       <div className="card">
         <div className="manager-header">
-          <div>
-            <h2 className="section-title">📚 Sổ Tay Kiến Thức & Nhập Bài TOEIC</h2>
-            <p className="muted-text">
+          <div className="manager-header-title">
+            <h2 className="section-title">📚 Sổ Tay Kiến Thức</h2>
+            <p className="muted-text manager-header-desc">
               Tra cứu từ vựng, nghe phát âm, xem mẹo ngữ pháp, tự thêm bài mới hoặc nhập trực tiếp file <code>.docx</code>.
             </p>
           </div>
           <div className="backup-btns">
-            <button className="btn btn-soft" onClick={handleExportBackup}>
-              <Download size={16} /> Sao lưu (.json)
+            <button type="button" className="btn btn-soft backup-btn" onClick={handleExportBackup} title="Sao lưu dữ liệu ra file .json">
+              <Download size={15} /> <span className="backup-label-full">Sao lưu (.json)</span><span className="backup-label-short">Sao lưu</span>
             </button>
-            <label className="btn btn-soft" style={{ cursor: 'pointer' }}>
-              <Upload size={16} /> Khôi phục
+            <label className="btn btn-soft backup-btn" style={{ cursor: 'pointer' }} title="Khôi phục dữ liệu từ file .json">
+              <Upload size={15} /> <span>Khôi phục</span>
               <input type="file" accept=".json" hidden onChange={handleImportBackup} />
             </label>
           </div>
@@ -304,17 +304,17 @@ export const StudyManager: React.FC<StudyManagerProps> = ({
           <div className="sub-tabs">
             {activeUnit.id === 'handout-1' && (
               <button className={subTab === 'ipa' ? 'active' : ''} onClick={() => setSubTab('ipa')}>
-                <Volume2 size={16} /> 🎙️ Bảng IPA &amp; Ghép Vần
+                <Volume2 size={15} /> Bảng IPA
               </button>
             )}
             <button className={subTab === 'flashcards' ? 'active' : ''} onClick={() => setSubTab('flashcards')}>
-              <Layers size={16} /> 🃏 Thẻ Ghi Nhớ ({activeUnit.vocab.length})
+              <Layers size={15} /> Thẻ ({activeUnit.vocab.length})
             </button>
             <button className={subTab === 'vocab' ? 'active' : ''} onClick={() => setSubTab('vocab')}>
-              <BookOpen size={16} /> Danh sách Từ vựng ({activeUnit.vocab.length})
+              <BookOpen size={15} /> Từ vựng ({activeUnit.vocab.length})
             </button>
             <button className={subTab === 'notes' ? 'active' : ''} onClick={() => setSubTab('notes')}>
-              📝 Mẹo Ngữ pháp ({activeUnit.grammarNotes.length}) & Câu hỏi ({activeUnit.grammar.length})
+              📝 Ngữ pháp ({activeUnit.grammarNotes.length}) &amp; Bài tập ({activeUnit.grammar.length})
             </button>
             {activeUnit.isCustom && (
               <button

@@ -1292,6 +1292,10 @@
   gap: 8px;
 }
 
+.backup-label-short {
+  display: none;
+}
+
 .status-banner {
   margin-top: 12px;
   padding: 10px 14px;
@@ -7823,17 +7827,40 @@
 
 @media (max-width: 780px) {
   .app-shell {
-    padding: 10px 10px calc(84px + env(safe-area-inset-bottom));
+    padding: 8px 10px calc(76px + env(safe-area-inset-bottom, 0px));
+    overflow-x: clip;
   }
 
   .app-shell.app-shell--playing {
     min-height: 100dvh;
-    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   }
 
-  /* Safe-area bottom navigation for iPhone home indicator */
+  .main-content,
+  .study-manager,
+  .flashcard-wrap,
+  .card {
+    min-width: 0;
+  }
+
+  .card {
+    padding: 13px 14px;
+    border-radius: 18px;
+  }
+
+  /* Safe-area bottom navigation — uniform height, never wraps to 2 lines */
   .bottom-nav {
-    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    gap: 4px;
+  }
+
+  .bottom-nav button {
+    flex-direction: column;
+    gap: 3px;
+    padding: 7px 4px;
+    font-size: 0.74rem;
+    white-space: nowrap;
+    min-height: 50px;
   }
 
   /* Prevent iOS Safari auto-zoom on focus (requires >= 16px) */
@@ -7850,26 +7877,100 @@
     font-size: 16px !important;
   }
 
-  /* Compact top navbar on narrow phones */
+  /* Compact single-line top navbar on narrow phones */
   .top-nav {
-    padding: 8px 12px;
-    gap: 8px;
+    padding: 7px 10px;
+    gap: 6px;
+    margin-bottom: 10px;
+    flex-wrap: nowrap;
+  }
+
+  .brand {
+    gap: 7px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .brand-logo {
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
+    flex-shrink: 0;
+    border-radius: 10px;
   }
 
   .brand h1 {
-    font-size: 1rem;
+    font-size: 0.94rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .top-resources {
-    gap: 6px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
   }
 
   .res-pill {
-    padding: 5px 9px;
-    font-size: 0.78rem;
+    padding: 4px 8px;
+    font-size: 0.74rem;
+    white-space: nowrap;
   }
 
-  /* Horizontal scrollable snap strips for Unit Pills & TOC Bars */
+  .res-pill.mute-pill {
+    padding: 4px 7px;
+  }
+
+  /* Compact StudyManager Header (saves ~140px vertical space on phones!) */
+  .study-manager {
+    gap: 10px;
+  }
+
+  .manager-header {
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .manager-header-title {
+    min-width: 0;
+  }
+
+  .manager-header .section-title {
+    font-size: 0.95rem;
+    margin-bottom: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .manager-header-desc {
+    display: none;
+  }
+
+  .backup-btns {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .backup-btn {
+    padding: 6px 9px;
+    font-size: 0.74rem;
+    gap: 4px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  .backup-label-full {
+    display: none;
+  }
+
+  .backup-label-short {
+    display: inline;
+  }
+
+  /* Horizontal scrollable snap strips with soft right fade cue */
   .unit-pills,
   .vg-toc-bar,
   .ipa-word-tabs {
@@ -7877,8 +7978,15 @@
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding-bottom: 4px;
+    padding: 2px 18px 4px 0;
     scroll-snap-type: x proximity;
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  }
+
+  .unit-pills {
+    margin-top: 8px !important;
+    gap: 6px;
   }
 
   .unit-pills::-webkit-scrollbar,
@@ -7893,6 +8001,8 @@
     flex: 0 0 auto;
     white-space: nowrap;
     scroll-snap-align: start;
+    padding: 6px 11px;
+    font-size: 0.79rem;
   }
 
   .sub-tabs {
@@ -7900,6 +8010,11 @@
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+    margin-top: 10px;
+    padding: 10px 18px 2px 0;
+    gap: 6px;
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
   }
 
   .sub-tabs::-webkit-scrollbar {
@@ -7909,21 +8024,105 @@
   .sub-tabs button {
     flex: 0 0 auto;
     white-space: nowrap;
+    padding: 6px 11px;
+    font-size: 0.8rem;
   }
 
-  /* Flashcard Mobile Polish */
+  /* Flashcard Mobile Polish: 4 rows -> 2 sleek compact rows */
+  .flashcard-wrap {
+    gap: 10px;
+  }
+
   .flashcard-toolbar {
-    padding: 10px 12px;
-    gap: 8px;
+    padding: 9px 10px;
+    gap: 7px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .fc-controls-left {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-right: 16px;
+    -webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+  }
+
+  .fc-controls-left::-webkit-scrollbar {
+    display: none;
+  }
+
+  .fc-controls-left > * {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .fc-mode-btn {
+    padding: 5px 9px;
+    font-size: 0.76rem;
+  }
+
+  .flashcard-toolbar .hud-btn {
+    padding: 6px 10px;
+    font-size: 0.76rem;
+    gap: 4px;
+  }
+
+  .fc-controls-right {
+    justify-content: flex-start;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .fc-toggle {
+    padding: 4px 10px;
+    font-size: 0.76rem;
+  }
+
+  .fc-progress-row {
+    gap: 6px;
+  }
+
+  .fc-jump-btn {
+    padding: 4px 9px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  .fc-scene,
+  .fc-typing-card {
+    touch-action: pan-y;
+  }
+
+  .fc-scene,
+  .fc-card-3d {
+    min-height: 240px;
   }
 
   .fc-face {
-    padding: 16px 16px;
+    padding: 15px 15px;
     border-radius: 22px;
   }
 
+  .fc-face-body {
+    padding: 10px 0;
+  }
+
   .fc-main-word {
-    font-size: clamp(1.35rem, 6.2vw, 1.9rem);
+    font-size: clamp(1.35rem, 6.2vw, 1.85rem);
+  }
+
+  .fc-sub-meta {
+    font-size: 0.9rem;
+  }
+
+  .fc-audio-group {
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
   }
 
   .fc-face-body.back-body,
@@ -7932,13 +8131,18 @@
     text-align: center;
   }
 
+  .fc-extra-chip {
+    align-self: center;
+  }
+
   .fc-chibi-side {
     display: none;
   }
 
   .fc-typing-card {
-    padding: 16px 14px;
+    padding: 15px 14px;
     border-radius: 22px;
+    gap: 12px;
   }
 
   .fc-rating-bar {
@@ -7948,7 +8152,8 @@
 
   .fc-rate-btn {
     padding: 10px 6px;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
+    border-radius: 16px;
   }
 
   .fc-rate-btn small {

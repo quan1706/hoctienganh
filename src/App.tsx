@@ -272,7 +272,7 @@ export function App() {
           </button>
           <button type="button" className={tab === 'study' ? 'active' : ''} onClick={() => navigateTab('study')}>
             <BookOpen size={19} />
-            <span>Sổ tay & Nhập bài</span>
+            <span>Sổ tay</span>
           </button>
         </nav>
       )}
