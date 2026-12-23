@@ -3769,13 +3769,14 @@
 }
 
 .fc-face-body {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
   gap: 8px;
-  padding: 16px 0;
+  padding: 12px 0;
 }
 
 .fc-face-body.back-body {
@@ -3789,6 +3790,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 6px;
 }
 
@@ -8128,6 +8130,7 @@
   .fc-face-body.back-body,
   .fc-typing-banner {
     flex-direction: column;
+    justify-content: center;
     text-align: center;
   }
 
