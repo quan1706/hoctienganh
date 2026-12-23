@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -10,6 +11,7 @@ import {
   EyeOff,
   FileUp,
   Layers,
+  MoreVertical,
   Pencil,
   PlusCircle,
   RotateCcw,
@@ -57,11 +59,30 @@ export const StudyManager: React.FC<StudyManagerProps> = ({
   onRestoreBackup,
 }) => {
   const [activeUnitId, setActiveUnitId] = useState(units[0]?.id || 'unit-1');
-  const [subTab, setSubTab] = useState<'ipa' | 'flashcards' | 'vocab' | 'notes' | 'add'>(
-    units[0]?.id === 'handout-1' ? 'ipa' : 'flashcards'
-  );
+  const [subTab, setSubTab] = useState<'ipa' | 'flashcards' | 'vocab' | 'notes' | 'add'>('flashcards');
+  const [showStudyMenu, setShowStudyMenu] = useState(false);
+  const studyMenuRef = useRef<HTMLDivElement | null>(null);
   const [search, setSearch] = useState('');
   const [showQuestions, setShowQuestions] = useState(false);
+
+  // Close header settings popover on outside click or Escape
+  useEffect(() => {
+    if (!showStudyMenu) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (studyMenuRef.current && !studyMenuRef.current.contains(e.target as Node)) {
+        setShowStudyMenu(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowStudyMenu(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showStudyMenu]);
 
   // Interactive grammar practice states (default: hidden answers so learner can solve)
   const [userAnswers, setUserAnswers] = useState<Record<string, number>>({});
@@ -253,83 +274,207 @@ export const StudyManager: React.FC<StudyManagerProps> = ({
 
   return (
     <div className="study-manager">
-      <div className="card">
+      <div className="card study-top-card">
         <div className="manager-header">
           <div className="manager-header-title">
             <h2 className="section-title">📚 Sổ Tay Kiến Thức</h2>
             <p className="muted-text manager-header-desc">
-              Tra cứu từ vựng, nghe phát âm, xem mẹo ngữ pháp, tự thêm bài mới hoặc nhập trực tiếp file <code>.docx</code>.
+              Tra cứu từ vựng, nghe phát âm, xem mẹo ngữ pháp, tự thêm bài mới hoặc nhập file <code>.docx</code>.
             </p>
           </div>
-          <div className="backup-btns">
-            <button type="button" className="btn btn-soft backup-btn" onClick={handleExportBackup} title="Sao lưu dữ liệu ra file .json">
-              <Download size={15} /> <span className="backup-label-full">Sao lưu (.json)</span><span className="backup-label-short">Sao lưu</span>
+
+          <div className="study-menu-wrap" ref={studyMenuRef}>
+            <button
+              type="button"
+              className={`study-menu-trigger ${showStudyMenu ? 'active' : ''}`}
+              onClick={() => {
+                playSound('pop');
+                setShowStudyMenu((v) => !v);
+              }}
+              aria-haspopup="menu"
+              aria-expanded={showStudyMenu}
+              aria-label="Mở menu sao lưu, khôi phục & nhập bài"
+              title="Sao lưu, khôi phục & thêm bài"
+            >
+              <MoreVertical size={18} />
             </button>
-            <label className="btn btn-soft backup-btn" style={{ cursor: 'pointer' }} title="Khôi phục dữ liệu từ file .json">
-              <Upload size={15} /> <span>Khôi phục</span>
-              <input type="file" accept=".json" hidden onChange={handleImportBackup} />
-            </label>
+
+            {showStudyMenu && (
+              <div className="study-menu-popover" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="study-menu-item"
+                  onClick={() => {
+                    setShowStudyMenu(false);
+                    setSubTab('add');
+                  }}
+                >
+                  <PlusCircle size={16} />
+                  <span>Thêm bài mới / Nhập .docx</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="study-menu-item"
+                  onClick={() => {
+                    setShowStudyMenu(false);
+                    handleExportBackup();
+                  }}
+                >
+                  <Download size={16} />
+                  <span>Sao lưu (.json)</span>
+                </button>
+                <label className="study-menu-item" role="menuitem" style={{ cursor: 'pointer' }}>
+                  <Upload size={16} />
+                  <span>Khôi phục (.json)</span>
+                  <input
+                    type="file"
+                    accept=".json"
+                    hidden
+                    onChange={(e) => {
+                      setShowStudyMenu(false);
+                      handleImportBackup(e);
+                    }}
+                  />
+                </label>
+                {activeUnit.isCustom && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="study-menu-item danger"
+                    onClick={() => {
+                      setShowStudyMenu(false);
+                      onDeleteCustomUnit(activeUnit.id);
+                      setActiveUnitId(units[0].id);
+                      setSubTab('flashcards');
+                    }}
+                  >
+                    <Trash2 size={16} />
+                    <span>Xóa bài tự nhập</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
         {statusMsg && <div className="status-banner">{statusMsg}</div>}
 
-        <div className="unit-pills" style={{ marginTop: 12 }}>
-          {units.map((u) => (
+        {/* Compact Unit Dropdown (zero truncation, zero horizontal scroll) */}
+        <div className="study-unit-select-wrap">
+          <span
+            className="study-unit-dot"
+            style={{ background: activeUnit.color }}
+            aria-hidden="true"
+          />
+          <select
+            id="study-unit-select"
+            className="study-unit-select"
+            aria-label="Chọn bài học TOEIC"
+            value={subTab === 'add' ? '__add__' : activeUnit.id}
+            onChange={(e) => {
+              const val = e.target.value;
+              playSound('pop');
+              if (val === '__add__') {
+                setSubTab('add');
+                return;
+              }
+              setActiveUnitId(val);
+              if (subTab === 'add') {
+                setSubTab('flashcards');
+              } else if (val !== 'handout-1' && subTab === 'ipa') {
+                setSubTab('notes');
+              }
+            }}
+          >
+            {units.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.badge}: {u.title.split(':')[1]?.trim() || u.title}
+              </option>
+            ))}
+            <option value="__add__">➕ Thêm bài mới / Nhập .docx</option>
+          </select>
+          <ChevronDown size={16} className="study-unit-chevron" aria-hidden="true" />
+        </div>
+
+        {/* Clean 2-tab 100%-width switcher (no horizontal scroll!) */}
+        {subTab !== 'add' ? (
+          <div className="sub-tabs-grid" role="tablist" aria-label="Phần nội dung bài học">
             <button
-              key={u.id}
-              className={`unit-pill ${activeUnit.id === u.id && subTab !== 'add' ? 'active' : ''}`}
+              type="button"
+              role="tab"
+              aria-selected={subTab === 'flashcards' || subTab === 'vocab'}
+              className={subTab === 'flashcards' || subTab === 'vocab' ? 'active' : ''}
               onClick={() => {
-                setActiveUnitId(u.id);
-                if (u.id === 'handout-1') {
-                  if (subTab === 'add') setSubTab('ipa');
-                } else if (subTab === 'add' || subTab === 'ipa') {
+                playSound('pop');
+                if (subTab !== 'flashcards' && subTab !== 'vocab') {
                   setSubTab('flashcards');
                 }
               }}
             >
-              <span className="dot" style={{ background: u.color }} />
-              {u.badge}: {u.title.split(':')[1]?.trim() || u.title}
+              <Layers size={15} />
+              <span>Từ vựng ({activeUnit.vocab.length})</span>
             </button>
-          ))}
-          <button
-            className={`unit-pill add-pill ${subTab === 'add' ? 'active' : ''}`}
-            onClick={() => setSubTab('add')}
-          >
-            <PlusCircle size={15} /> Thêm bài mới / Nhập .docx
-          </button>
-        </div>
-
-        {subTab !== 'add' && (
-          <div className="sub-tabs">
-            {activeUnit.id === 'handout-1' && (
-              <button className={subTab === 'ipa' ? 'active' : ''} onClick={() => setSubTab('ipa')}>
-                <Volume2 size={15} /> Bảng IPA
-              </button>
-            )}
-            <button className={subTab === 'flashcards' ? 'active' : ''} onClick={() => setSubTab('flashcards')}>
-              <Layers size={15} /> Thẻ ({activeUnit.vocab.length})
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subTab === 'notes' || subTab === 'ipa'}
+              className={subTab === 'notes' || subTab === 'ipa' ? 'active' : ''}
+              onClick={() => {
+                playSound('pop');
+                if (subTab !== 'notes' && subTab !== 'ipa') {
+                  setSubTab(activeUnit.id === 'handout-1' ? 'ipa' : 'notes');
+                }
+              }}
+            >
+              <BookOpen size={15} />
+              <span>Ngữ pháp &amp; Bài tập</span>
             </button>
-            <button className={subTab === 'vocab' ? 'active' : ''} onClick={() => setSubTab('vocab')}>
-              <BookOpen size={15} /> Từ vựng ({activeUnit.vocab.length})
-            </button>
-            <button className={subTab === 'notes' ? 'active' : ''} onClick={() => setSubTab('notes')}>
-              📝 Ngữ pháp ({activeUnit.grammarNotes.length}) &amp; Bài tập ({activeUnit.grammar.length})
-            </button>
-            {activeUnit.isCustom && (
-              <button
-                className="btn-danger-text"
-                onClick={() => {
-                  onDeleteCustomUnit(activeUnit.id);
-                  setActiveUnitId(units[0].id);
-                }}
-              >
-                <Trash2 size={15} /> Xóa bài tự nhập
-              </button>
-            )}
           </div>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-soft study-back-btn"
+            onClick={() => {
+              playSound('pop');
+              setSubTab('flashcards');
+            }}
+          >
+            <ArrowLeft size={15} /> Quay lại bài học
+          </button>
         )}
       </div>
+
+      {/* Handout 1 inner toggle between Interactive IPA Chart & Grammar Notes/Questions */}
+      {activeUnit.id === 'handout-1' && (subTab === 'ipa' || subTab === 'notes') && (
+        <div className="study-inner-switch" role="tablist" aria-label="Nội dung nền tảng">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'ipa'}
+            className={subTab === 'ipa' ? 'active' : ''}
+            onClick={() => {
+              playSound('pop');
+              setSubTab('ipa');
+            }}
+          >
+            <Volume2 size={15} /> Bảng IPA &amp; Ghép Vần
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'notes'}
+            className={subTab === 'notes' ? 'active' : ''}
+            onClick={() => {
+              playSound('pop');
+              setSubTab('notes');
+            }}
+          >
+            <BookOpen size={15} /> Ngữ pháp &amp; Bài tập
+          </button>
+        </div>
+      )}
 
       {/* Interactive IPA & Pronunciation Studio (Handout 1) */}
       {subTab === 'ipa' && activeUnit.id === 'handout-1' && (
@@ -343,21 +488,37 @@ export const StudyManager: React.FC<StudyManagerProps> = ({
           srs={srs}
           pet={pet}
           onRateCard={onFlashcardRate}
+          onOpenVocabList={() => {
+            playSound('pop');
+            setSubTab('vocab');
+          }}
         />
       )}
 
       {/* Vocabulary List */}
       {subTab === 'vocab' && (
         <div className="card">
-          <input
-            id="vocab-search"
-            name="vocabSearch"
-            aria-label="Tìm từ tiếng Anh hoặc nghĩa tiếng Việt"
-            className="search-input"
-            placeholder="🔍 Tìm từ tiếng Anh hoặc nghĩa tiếng Việt..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <div className="vocab-list-topbar">
+            <button
+              type="button"
+              className="btn btn-soft vocab-back-fc-btn"
+              onClick={() => {
+                playSound('pop');
+                setSubTab('flashcards');
+              }}
+            >
+              <ArrowLeft size={15} /> Xem Thẻ
+            </button>
+            <input
+              id="vocab-search"
+              name="vocabSearch"
+              aria-label="Tìm từ tiếng Anh hoặc nghĩa tiếng Việt"
+              className="search-input"
+              placeholder="🔍 Tìm từ tiếng Anh hoặc nghĩa..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
           <div className="vocab-list">
             {filteredVocab.map((v) => {
               const srsBox = srs[v.id]?.box || 0;

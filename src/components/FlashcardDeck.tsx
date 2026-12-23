@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import confetti from 'canvas-confetti';
 import {
   ArrowLeftRight,
+  BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -10,8 +11,10 @@ import {
   Keyboard,
   Layers,
   Lightbulb,
+  List,
   RotateCcw,
   Search,
+  Settings2,
   Shuffle,
   Trophy,
   Volume2,
@@ -31,6 +34,7 @@ interface FlashcardDeckProps {
   srs: SrsMap;
   pet: PetState;
   onRateCard: (vocabId: string, rating: FlashcardRating) => void;
+  onOpenVocabList?: () => void;
 }
 
 function shuffleList<T>(items: T[]): T[] {
@@ -80,7 +84,13 @@ function resolveRestoredIndex(unitId: string, cards: VocabItem[]): number {
   return Math.max(0, Math.min(cards.length - 1, saved.index ?? 0));
 }
 
-export const FlashcardDeck: React.FC<FlashcardDeckProps> = ({ unit, srs, pet, onRateCard }) => {
+export const FlashcardDeck: React.FC<FlashcardDeckProps> = ({
+  unit,
+  srs,
+  pet,
+  onRateCard,
+  onOpenVocabList,
+}) => {
   const [practiceMode, setPracticeMode] = useState<'flip' | 'type'>('flip');
   const [unmasteredOnly, setUnmasteredOnly] = useState(false);
   const [reverseSide, setReverseSide] = useState(false); // false: EN -> VI, true: VI -> EN
@@ -88,6 +98,8 @@ export const FlashcardDeck: React.FC<FlashcardDeckProps> = ({ unit, srs, pet, on
   const [shuffleSeed, setShuffleSeed] = useState(0);
   const [showIndexModal, setShowIndexModal] = useState(false);
   const [showIpaModal, setShowIpaModal] = useState(false);
+  const [showSettingsMenu, setShowSettingsMenu] = useState(false);
+  const settingsMenuRef = useRef<HTMLDivElement | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedChunk, setSelectedChunk] = useState<number | 'all'>('all');
 
@@ -168,18 +180,32 @@ export const FlashcardDeck: React.FC<FlashcardDeckProps> = ({ unit, srs, pet, on
     saveUnitPosition(unit.id, index, current.id);
   }, [canPersistPosition, finished, unit.id, index, current]);
 
-  // Close index or IPA modal on Escape
+  // Close index, IPA modal or settings popover on Escape / outside click
   useEffect(() => {
-    if (!showIndexModal && !showIpaModal) return;
+    if (!showIndexModal && !showIpaModal && !showSettingsMenu) return;
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowIndexModal(false);
         setShowIpaModal(false);
+        setShowSettingsMenu(false);
+      }
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        showSettingsMenu &&
+        settingsMenuRef.current &&
+        !settingsMenuRef.current.contains(e.target as Node)
+      ) {
+        setShowSettingsMenu(false);
       }
     };
     window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
-  }, [showIndexModal, showIpaModal]);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onEsc);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [showIndexModal, showIpaModal, showSettingsMenu]);
 
   // Reset typing state whenever card, direction, or mode changes
   useEffect(() => {
@@ -551,93 +577,131 @@ export const FlashcardDeck: React.FC<FlashcardDeckProps> = ({ unit, srs, pet, on
 
   return (
     <div className="flashcard-wrap">
-      {/* Top Toolbar */}
-      <div className="card flashcard-toolbar">
-        <div className="fc-controls-left">
-          <div className="fc-mode-switch" role="tablist" aria-label="Chế độ học thẻ">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={practiceMode === 'flip'}
-              className={`fc-mode-btn ${practiceMode === 'flip' ? 'active' : ''}`}
-              onClick={() => {
-                playSound('pop');
-                setPracticeMode('flip');
-              }}
-            >
-              <Layers size={14} /> Lật thẻ
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={practiceMode === 'type'}
-              className={`fc-mode-btn ${practiceMode === 'type' ? 'active' : ''}`}
-              onClick={() => {
-                playSound('pop');
-                setPracticeMode('type');
-                setFlipped(false);
-              }}
-            >
-              <Keyboard size={14} /> Luyện gõ
-            </button>
-          </div>
-
+      {/* Strictly 1-Row Compact Flashcard Control Bar */}
+      <div className="card flashcard-toolbar fc-toolbar-single">
+        <div className="fc-mode-switch" role="tablist" aria-label="Chế độ học thẻ">
           <button
             type="button"
-            className="hud-btn"
+            role="tab"
+            aria-selected={practiceMode === 'flip'}
+            className={`fc-mode-btn ${practiceMode === 'flip' ? 'active' : ''}`}
+            onClick={() => {
+              playSound('pop');
+              setPracticeMode('flip');
+            }}
+          >
+            <Layers size={14} /> Lật thẻ
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={practiceMode === 'type'}
+            className={`fc-mode-btn ${practiceMode === 'type' ? 'active' : ''}`}
+            onClick={() => {
+              playSound('pop');
+              setPracticeMode('type');
+              setFlipped(false);
+            }}
+          >
+            <Keyboard size={14} /> Luyện gõ
+          </button>
+        </div>
+
+        <div className="fc-toolbar-icons">
+          <button
+            type="button"
+            className={`fc-tool-icon-btn ${reverseSide ? 'is-active' : ''}`}
             onClick={() => {
               playSound('pop');
               setReverseSide((r) => !r);
               setFlipped(false);
             }}
-            title="Đảo chiều Anh → Việt / Việt → Anh"
+            aria-label={reverseSide ? 'Đang: Việt sang Anh (bấm để đảo)' : 'Đang: Anh sang Việt (bấm để đảo)'}
+            title={reverseSide ? 'Đang: Việt → Anh (bấm đảo lại)' : 'Đảo chiều Anh → Việt / Việt → Anh'}
           >
-            <ArrowLeftRight size={15} />
-            {reverseSide ? '🇻🇳 Việt → 🇬🇧 Anh' : '🇬🇧 Anh → 🇻🇳 Việt'}
+            <ArrowLeftRight size={16} />
           </button>
 
           <button
             type="button"
-            className="hud-btn"
+            className="fc-tool-icon-btn"
             onClick={() => {
               playSound('pop');
               setShuffleSeed((s) => s + 1);
             }}
-            title="Xáo trộn ngẫu nhiên thứ tự thẻ"
+            aria-label="Xáo trộn thứ tự thẻ"
+            title="Xáo trộn bài"
           >
-            <Shuffle size={15} /> Xáo trộn
+            <Shuffle size={16} />
           </button>
 
-          <button
-            type="button"
-            className="hud-btn fc-ipa-lookup-btn"
-            onClick={() => {
-              playSound('pop');
-              setShowIpaModal(true);
-            }}
-            title="Mở nhanh Bảng IPA bấm nghe & mẹo ghép vần"
-          >
-            🔤 Bảng IPA
-          </button>
-        </div>
+          <div className="fc-settings-wrap" ref={settingsMenuRef}>
+            <button
+              type="button"
+              className={`fc-tool-icon-btn ${showSettingsMenu || unmasteredOnly ? 'is-active' : ''}`}
+              onClick={() => {
+                playSound('pop');
+                setShowSettingsMenu((v) => !v);
+              }}
+              aria-haspopup="menu"
+              aria-expanded={showSettingsMenu}
+              aria-label="Cài đặt thẻ ghi nhớ"
+              title="Cài đặt: Tự đọc, Chưa thuộc, Bảng IPA & Danh sách từ"
+            >
+              <Settings2 size={16} />
+              {unmasteredOnly && <span className="fc-active-dot" aria-hidden="true" />}
+            </button>
 
-        <div className="fc-controls-right">
-          <label className="fc-toggle">
-            <input
-              type="checkbox"
-              checked={autoSpeak}
-              onChange={(e) => setAutoSpeak(e.target.checked)}
-            />
-            <span>🔊 Tự đọc</span>
-          </label>
-          <label className="fc-toggle">
-            <input
-              type="checkbox"
-              checked={unmasteredOnly}
-              onChange={(e) => setUnmasteredOnly(e.target.checked)}
-            />
-            <span>🎯 Chưa thuộc</span>
-          </label>
+            {showSettingsMenu && (
+              <div className="fc-settings-popover" role="menu">
+                <label className="fc-pop-toggle">
+                  <input
+                    type="checkbox"
+                    checked={autoSpeak}
+                    onChange={(e) => setAutoSpeak(e.target.checked)}
+                  />
+                  <Volume2 size={15} />
+                  <span>Tự đọc phát âm</span>
+                </label>
+                <label className="fc-pop-toggle">
+                  <input
+                    type="checkbox"
+                    checked={unmasteredOnly}
+                    onChange={(e) => setUnmasteredOnly(e.target.checked)}
+                  />
+                  <span>🎯 Chỉ từ chưa thuộc</span>
+                </label>
+                <div className="fc-pop-divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="fc-pop-action"
+                  onClick={() => {
+                    playSound('pop');
+                    setShowSettingsMenu(false);
+                    setShowIpaModal(true);
+                  }}
+                >
+                  <BookOpen size={15} />
+                  <span>Tra nhanh Bảng IPA</span>
+                </button>
+                {onOpenVocabList && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="fc-pop-action"
+                    onClick={() => {
+                      setShowSettingsMenu(false);
+                      onOpenVocabList();
+                    }}
+                  >
+                    <List size={15} />
+                    <span>Danh sách từ ({unit.vocab.length})</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

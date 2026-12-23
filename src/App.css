@@ -8208,3 +8208,372 @@
     max-height: 58dvh;
   }
 }
+
+/* ==========================================================================
+   Compact StudyManager Chrome (Dropdown + 2-Tab Bar + Menu Popover)
+   & Single-Row Flashcard Control Toolbar
+   ========================================================================== */
+
+.study-top-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+}
+
+.study-menu-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.study-menu-trigger {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.study-menu-trigger:hover,
+.study-menu-trigger.active {
+  background: var(--purple-soft);
+  border-color: var(--purple);
+  color: var(--purple-dark);
+}
+
+.study-menu-popover,
+.fc-settings-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 224px;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  padding: 6px;
+  box-shadow: 0 12px 30px rgba(74, 59, 71, 0.16);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  animation: modalFadeIn 0.14s ease-out;
+}
+
+.study-menu-item,
+.fc-pop-action {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.87rem;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.study-menu-item:hover,
+.fc-pop-action:hover {
+  background: var(--surface-soft);
+  color: var(--purple-dark);
+}
+
+.study-menu-item.danger {
+  color: #dc2626;
+}
+
+.study-menu-item.danger:hover {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+/* Unit Select Dropdown */
+.study-unit-select-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.study-unit-dot {
+  position: absolute;
+  left: 13px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.study-unit-select {
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 9px 36px 9px 30px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: #fdf9fc;
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 800;
+  line-height: 1.3;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.study-unit-select:focus {
+  border-color: var(--purple);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(139, 123, 255, 0.15);
+}
+
+.study-unit-chevron {
+  position: absolute;
+  right: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* 2-Tab 100%-Width Switcher (no horizontal scroll!) */
+.sub-tabs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  background: var(--surface-soft);
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+}
+
+.sub-tabs-grid button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 8px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.sub-tabs-grid button.active {
+  background: #ffe8f0;
+  color: var(--pink-dark);
+  box-shadow: 0 2px 6px rgba(255, 122, 162, 0.16);
+}
+
+.study-back-btn {
+  align-self: flex-start;
+}
+
+/* Handout 1 inner toggle (IPA Studio vs Grammar Notes) */
+.study-inner-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  background: var(--surface);
+  padding: 5px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-soft);
+}
+
+.study-inner-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.study-inner-switch button.active {
+  background: var(--purple-soft);
+  color: #5b21b6;
+}
+
+/* Vocab List Top Bar */
+.vocab-list-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vocab-back-fc-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 10px 12px;
+}
+
+/* Strictly 1-Row Compact Flashcard Toolbar */
+.flashcard-toolbar.fc-toolbar-single {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.fc-toolbar-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.fc-tool-icon-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+.fc-tool-icon-btn:hover {
+  border-color: var(--purple);
+  background: var(--purple-soft);
+  color: var(--purple-dark);
+}
+
+.fc-tool-icon-btn.is-active {
+  background: #ffe8f0;
+  border-color: var(--pink);
+  color: var(--pink-dark);
+}
+
+.fc-active-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #e11d48;
+  border: 1.5px solid #ffffff;
+}
+
+.fc-settings-wrap {
+  position: relative;
+}
+
+.fc-pop-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  font-size: 0.87rem;
+  font-weight: 800;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.fc-pop-toggle:hover {
+  background: var(--surface-soft);
+}
+
+.fc-pop-toggle input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--pink);
+  cursor: pointer;
+}
+
+.fc-pop-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 3px 6px;
+}
+
+@media (max-width: 780px) {
+  .study-top-card {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .study-menu-trigger {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+
+  .study-unit-select {
+    padding: 8px 34px 8px 28px;
+    font-size: 16px !important;
+    border-radius: 12px;
+  }
+
+  .sub-tabs-grid button {
+    font-size: 0.82rem;
+    padding: 7px 6px;
+  }
+
+  .flashcard-toolbar.fc-toolbar-single {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+
+  .fc-mode-btn {
+    padding: 5px 10px;
+    font-size: 0.78rem;
+  }
+
+  .fc-tool-icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .study-inner-switch button {
+    font-size: 0.78rem;
+    padding: 7px 6px;
+  }
+
+  .vocab-list-topbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .vocab-back-fc-btn {
+    align-self: flex-start;
+    padding: 7px 12px;
+  }
+}
