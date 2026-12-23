@@ -1,0 +1,50 @@
+:root {
+  --bg: #fff8f3;
+  --surface: #ffffff;
+  --surface-soft: #fcf7fa;
+  --ink: #3c2f3d;
+  --muted: #7a6b7c;
+  --pink: #ff7aa2;
+  --pink-dark: #e65583;
+  --pink-soft: #fff0f6;
+  --mint: #38c9b9;
+  --mint-dark: #25a798;
+  --mint-soft: #eefcf9;
+  --purple: #8b7bff;
+  --purple-dark: #6d5be6;
+  --purple-soft: #f2efff;
+  --amber: #ffb74d;
+  --amber-dark: #d98a1c;
+  --amber-soft: #fff6e6;
+  --border: #f2e4ea;
+  --border-subtle: rgba(114, 70, 96, 0.08);
+
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+
+  --shadow: 0 10px 26px rgba(114, 70, 96, 0.08);
+  --shadow-soft: 0 4px 14px rgba(114, 70, 96, 0.06);
+  --shadow-float: 0 12px 32px rgba(74, 59, 71, 0.14);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: radial-gradient(circle at top left, #ffeef5 0%, #fff8f3 45%, #eef9ff 100%);
+  color: var(--ink);
+  min-height: 100vh;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+}
