@@ -30,6 +30,7 @@ import {
 import { playSound } from '../utils/sound';
 import { PetStage3D, type PetStage3DHandle } from './pet3d/PetStage3D';
 import { ShopUI } from './pet3d/ShopUI';
+import { SocraticSkillMap } from './SocraticSkillMap';
 import { getWelcomeGreeting } from '../utils/welcomeGreeting';
 import type { PetInteractionZone } from './pet3d/PetController';
 
@@ -443,6 +444,14 @@ export const PetHome = React.forwardRef<PetHomeHandle, PetHomeProps>(
           </>
         )}
       </aside>
+
+      {/* Full-width Socratic Skill Map (0–5) synced with SRS & selected Unit */}
+      <SocraticSkillMap
+        units={units}
+        selectedUnitId={selectedUnitId}
+        srs={srs}
+        onPracticeSkill={(skill) => onQuickPlay(skill)}
+      />
     </div>
   );
 });

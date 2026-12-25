@@ -1,6 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { ArrowLeft, Volume2, Sparkles, CheckCircle2, XCircle, RotateCcw, Trophy } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Gauge,
+  RotateCcw,
+  Settings2,
+  Sparkles,
+  Trophy,
+  Volume2,
+  XCircle,
+} from 'lucide-react';
 import type { FishdexMap, MinigameType, PartOfSpeech, PetMood, PetState, SrsMap, UnitData } from '../types';
 import { DEFAULT_UNITS } from '../data/units';
 import { ChibiPet } from './ChibiPet';
@@ -142,6 +152,114 @@ function prioritizeItemsBySrs<T extends { id: string }>(
   });
 }
 
+function buildQuizQuestions(
+  game: MinigameType,
+  targetUnits: UnitData[],
+  limit: QuizLimit,
+  srs: SrsMap,
+  weakOnly: boolean
+): QuestionCard[] {
+  const allVocab = targetUnits.flatMap((u) => u.vocab);
+  const allGrammar = targetUnits.flatMap((u) => u.grammar);
+  const allPos = targetUnits.flatMap((u) => u.posItems);
+  const allIpa = targetUnits.flatMap((u) => u.ipaItems);
+  const sliceByLimit = <T,>(items: T[]): T[] => (limit === 'all' ? items : items.slice(0, limit));
+
+  if (game === 'vocab') {
+    const pool = sliceByLimit(prioritizeItemsBySrs(allVocab, srs, weakOnly));
+    const fallbackVocab = DEFAULT_UNITS.flatMap((u) => u.vocab);
+    return pool.map((item) => {
+      const usedWords = new Set([item.word.toLowerCase()]);
+      const distractors: string[] = [];
+      for (const candidate of shuffle(allVocab.filter((v) => v.id !== item.id))) {
+        const lower = candidate.word.toLowerCase();
+        if (!usedWords.has(lower)) {
+          usedWords.add(lower);
+          distractors.push(candidate.word);
+          if (distractors.length === 3) break;
+        }
+      }
+      if (distractors.length < 3) {
+        for (const candidate of shuffle(fallbackVocab)) {
+          const lower = candidate.word.toLowerCase();
+          if (!usedWords.has(lower)) {
+            usedWords.add(lower);
+            distractors.push(candidate.word);
+            if (distractors.length === 3) break;
+          }
+        }
+      }
+      const options = shuffle([item.word, ...distractors]);
+      return {
+        id: item.id,
+        prompt: item.meaning,
+        subPrompt: item.type ? `(${item.type})` : undefined,
+        speakText: item.word,
+        hideAudioBeforeAnswer: true,
+        tag: 'Từ vựng TOEIC',
+        options,
+        answerIndex: options.indexOf(item.word),
+        explanation: `${item.word} ${item.ipa || ''} (${item.type}): ${item.meaning}${item.collocation ? ` — Cụm hay gặp: "${item.collocation}"` : ''}`,
+      };
+    });
+  }
+
+  if (game === 'grammar') {
+    const pool = sliceByLimit(prioritizeItemsBySrs(allGrammar, srs, weakOnly));
+    return pool.map((q) => ({
+      id: q.id,
+      prompt: q.sentence,
+      tag: q.grammarTag,
+      options: q.options,
+      answerIndex: q.answerIndex,
+      explanation: q.explanation,
+    }));
+  }
+
+  if (game === 'pos') {
+    const pool = sliceByLimit(prioritizeItemsBySrs(allPos, srs, weakOnly));
+    const posChoices: PartOfSpeech[] = ['Noun', 'Verb', 'Adjective', 'Adverb'];
+    return pool.map((p) => ({
+      id: p.id,
+      prompt: p.word,
+      subPrompt: p.suffix ? `Gợi ý hậu tố: ${p.suffix}` : 'Chọn đúng từ loại (Part of Speech)',
+      speakText: p.word,
+      tag: 'Từ loại & Hậu tố',
+      options: posChoices,
+      answerIndex: posChoices.indexOf(p.partOfSpeech),
+      explanation: `"${p.word}" là ${p.partOfSpeech} (${p.meaning})${p.suffix ? ` — Hậu tố ${p.suffix}` : ''}.`,
+    }));
+  }
+
+  const pool = sliceByLimit(prioritizeItemsBySrs(allIpa, srs, weakOnly));
+  return pool.map((item, idx) => {
+    if (idx % 2 === 0) {
+      const options = shuffle([item.word, ...item.distractors.slice(0, 3)]);
+      return {
+        id: item.id,
+        prompt: `Phiên âm ${item.ipa} là từ nào?`,
+        subPrompt: item.meaning ? `Nghĩa gợi ý: ${item.meaning}` : undefined,
+        speakText: item.word,
+        tag: 'Nhận diện IPA',
+        options,
+        answerIndex: options.indexOf(item.word),
+        explanation: `${item.word} đọc là ${item.ipa} (${item.syllables} âm tiết, trọng âm: ${item.stress}).`,
+      };
+    }
+    const sylOptions = ['1 âm tiết', '2 âm tiết', '3 âm tiết', '4 âm tiết'];
+    return {
+      id: item.id,
+      prompt: `Từ "${item.word}" (${item.ipa}) có mấy âm tiết?`,
+      subPrompt: `Nghe và vỗ nhịp theo âm tiết nhé!`,
+      speakText: item.word,
+      tag: 'Đếm âm tiết',
+      options: sylOptions,
+      answerIndex: Math.min(3, Math.max(0, item.syllables - 1)),
+      explanation: `"${item.word}" có ${item.syllables} âm tiết — Trọng âm: ${item.stress}.`,
+    };
+  });
+}
+
 export const MinigameArena: React.FC<MinigameArenaProps> = ({
   units,
   selectedUnitId,
@@ -156,31 +274,49 @@ export const MinigameArena: React.FC<MinigameArenaProps> = ({
   onAnswerResult,
   onSessionComplete,
 }) => {
-  const isDirectTypingLaunch = initialGame === 'fishing' || initialGame === 'plane';
-  const [activeGame, setActiveGame] = useState<MinigameType | null>(() =>
-    isDirectTypingLaunch ? initialGame : null
-  );
-  const [weakOnly, setWeakOnly] = useState(weakOnlyInitial);
   const [quizLimit, setQuizLimit] = useState<QuizLimit>(() => loadQuizLimit());
-  const [questions, setQuestions] = useState<QuestionCard[]>([]);
-  const [sessionVocab, setSessionVocab] = useState<UnitData['vocab']>(() => {
-    if (!isDirectTypingLaunch) return [];
+  const [weakOnly, setWeakOnly] = useState(weakOnlyInitial);
+
+  const [initialLaunch] = useState(() => {
+    if (!initialGame) {
+      return {
+        activeGame: null as MinigameType | null,
+        questions: [] as QuestionCard[],
+        sessionVocab: [] as UnitData['vocab'],
+        sessionGrammar: [] as UnitData['grammar'],
+      };
+    }
     const targetUnits =
-      selectedUnitId === 'all'
-        ? units
-        : units.filter((u) => u.id === selectedUnitId);
+      selectedUnitId === 'all' ? units : units.filter((u) => u.id === selectedUnitId);
     const resolved = targetUnits.length > 0 ? targetUnits : units;
-    return prioritizeItemsBySrs(resolved.flatMap((u) => u.vocab), srs, weakOnlyInitial);
+    if (initialGame === 'fishing' || initialGame === 'plane') {
+      const vocab = prioritizeItemsBySrs(resolved.flatMap((u) => u.vocab), srs, weakOnlyInitial);
+      return {
+        activeGame: vocab.length > 0 ? initialGame : null,
+        questions: [] as QuestionCard[],
+        sessionVocab: vocab,
+        sessionGrammar: prioritizeItemsBySrs(
+          resolved.flatMap((u) => u.grammar),
+          srs,
+          weakOnlyInitial
+        ),
+      };
+    }
+    const qs = buildQuizQuestions(initialGame, resolved, quizLimit, srs, weakOnlyInitial);
+    return {
+      activeGame: qs.length > 0 ? initialGame : null,
+      questions: qs,
+      sessionVocab: [] as UnitData['vocab'],
+      sessionGrammar: [] as UnitData['grammar'],
+    };
   });
-  const [sessionGrammar, setSessionGrammar] = useState<UnitData['grammar']>(() => {
-    if (!isDirectTypingLaunch) return [];
-    const targetUnits =
-      selectedUnitId === 'all'
-        ? units
-        : units.filter((u) => u.id === selectedUnitId);
-    const resolved = targetUnits.length > 0 ? targetUnits : units;
-    return prioritizeItemsBySrs(resolved.flatMap((u) => u.grammar), srs, weakOnlyInitial);
-  });
+
+  const [activeGame, setActiveGame] = useState<MinigameType | null>(initialLaunch.activeGame);
+  const [questions, setQuestions] = useState<QuestionCard[]>(initialLaunch.questions);
+  const [sessionVocab, setSessionVocab] = useState<UnitData['vocab']>(initialLaunch.sessionVocab);
+  const [sessionGrammar, setSessionGrammar] = useState<UnitData['grammar']>(
+    initialLaunch.sessionGrammar
+  );
   const [index, setIndex] = useState(0);
   const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
   const [combo, setCombo] = useState(0);
@@ -188,8 +324,30 @@ export const MinigameArena: React.FC<MinigameArenaProps> = ({
   const [sessionCoins, setSessionCoins] = useState(0);
   const [sessionXp, setSessionXp] = useState(0);
   const [dueCleared, setDueCleared] = useState(0);
-  const [petMood, setPetMood] = useState<PetMood>('happy');
+  const [petMood, setPetMood] = useState<PetMood>(initialLaunch.activeGame ? 'thinking' : 'happy');
   const [finished, setFinished] = useState(false);
+  const [showQuizSettings, setShowQuizSettings] = useState(false);
+  const settingsRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showQuizSettings) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
+        setShowQuizSettings(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowQuizSettings(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [showQuizSettings]);
 
   useEffect(() => {
     onActiveGameChange?.(activeGame !== null);
@@ -220,109 +378,7 @@ export const MinigameArena: React.FC<MinigameArenaProps> = ({
     game: MinigameType,
     targetUnits: UnitData[] = selectedUnits,
     limit: QuizLimit = quizLimit
-  ): QuestionCard[] => {
-    const allVocab = targetUnits.flatMap((u) => u.vocab);
-    const allGrammar = targetUnits.flatMap((u) => u.grammar);
-    const allPos = targetUnits.flatMap((u) => u.posItems);
-    const allIpa = targetUnits.flatMap((u) => u.ipaItems);
-    const sliceByLimit = <T,>(items: T[]): T[] => (limit === 'all' ? items : items.slice(0, limit));
-
-    if (game === 'vocab') {
-      const pool = sliceByLimit(prioritizeBySrs(allVocab));
-      const fallbackVocab = DEFAULT_UNITS.flatMap((u) => u.vocab);
-      return pool.map((item) => {
-        const usedWords = new Set([item.word.toLowerCase()]);
-        const distractors: string[] = [];
-        for (const candidate of shuffle(allVocab.filter((v) => v.id !== item.id))) {
-          const lower = candidate.word.toLowerCase();
-          if (!usedWords.has(lower)) {
-            usedWords.add(lower);
-            distractors.push(candidate.word);
-            if (distractors.length === 3) break;
-          }
-        }
-        // If custom unit has fewer than 4 words, borrow distractors from DEFAULT_UNITS
-        if (distractors.length < 3) {
-          for (const candidate of shuffle(fallbackVocab)) {
-            const lower = candidate.word.toLowerCase();
-            if (!usedWords.has(lower)) {
-              usedWords.add(lower);
-              distractors.push(candidate.word);
-              if (distractors.length === 3) break;
-            }
-          }
-        }
-        const options = shuffle([item.word, ...distractors]);
-        return {
-          id: item.id,
-          prompt: item.meaning,
-          subPrompt: item.type ? `(${item.type})` : undefined,
-          speakText: item.word,
-          hideAudioBeforeAnswer: true,
-          tag: 'Từ vựng TOEIC',
-          options,
-          answerIndex: options.indexOf(item.word),
-          explanation: `${item.word} ${item.ipa || ''} (${item.type}): ${item.meaning}${item.collocation ? ` — Cụm hay gặp: "${item.collocation}"` : ''}`,
-        };
-      });
-    }
-
-    if (game === 'grammar') {
-      const pool = sliceByLimit(prioritizeBySrs(allGrammar));
-      return pool.map((q) => ({
-        id: q.id,
-        prompt: q.sentence,
-        tag: q.grammarTag,
-        options: q.options,
-        answerIndex: q.answerIndex,
-        explanation: q.explanation,
-      }));
-    }
-
-    if (game === 'pos') {
-      const pool = sliceByLimit(prioritizeBySrs(allPos));
-      const posChoices: PartOfSpeech[] = ['Noun', 'Verb', 'Adjective', 'Adverb'];
-      return pool.map((p) => ({
-        id: p.id,
-        prompt: p.word,
-        subPrompt: p.suffix ? `Gợi ý hậu tố: ${p.suffix}` : 'Chọn đúng từ loại (Part of Speech)',
-        speakText: p.word,
-        tag: 'Từ loại & Hậu tố',
-        options: posChoices,
-        answerIndex: posChoices.indexOf(p.partOfSpeech),
-        explanation: `"${p.word}" là ${p.partOfSpeech} (${p.meaning})${p.suffix ? ` — Hậu tố ${p.suffix}` : ''}.`,
-      }));
-    }
-
-    // IPA & Syllables
-    const pool = sliceByLimit(prioritizeBySrs(allIpa));
-    return pool.map((item, idx) => {
-      if (idx % 2 === 0) {
-        const options = shuffle([item.word, ...item.distractors.slice(0, 3)]);
-        return {
-          id: item.id,
-          prompt: `Phiên âm ${item.ipa} là từ nào?`,
-          subPrompt: item.meaning ? `Nghĩa gợi ý: ${item.meaning}` : undefined,
-          speakText: item.word,
-          tag: 'Nhận diện IPA',
-          options,
-          answerIndex: options.indexOf(item.word),
-          explanation: `${item.word} đọc là ${item.ipa} (${item.syllables} âm tiết, trọng âm: ${item.stress}).`,
-        };
-      }
-      const sylOptions = ['1 âm tiết', '2 âm tiết', '3 âm tiết', '4 âm tiết'];
-      return {
-        id: item.id,
-        prompt: `Từ "${item.word}" (${item.ipa}) có mấy âm tiết?`,
-        subPrompt: `Nghe và vỗ nhịp theo âm tiết nhé!`,
-        speakText: item.word,
-        tag: 'Đếm âm tiết',
-        options: sylOptions,
-        answerIndex: Math.min(3, Math.max(0, item.syllables - 1)),
-        explanation: `"${item.word}" có ${item.syllables} âm tiết — Trọng âm: ${item.stress}.`,
-      };
-    });
-  };
+  ): QuestionCard[] => buildQuizQuestions(game, targetUnits, limit, srs, weakOnly);
 
   const startGame = (game: MinigameType, overrideUnitId?: string, overrideLimit?: QuizLimit) => {
     const targetUnits = overrideUnitId ? resolveUnitsById(overrideUnitId) : selectedUnits;
@@ -380,7 +436,7 @@ export const MinigameArena: React.FC<MinigameArenaProps> = ({
 
   const renderUnitOptions = () => (
     <>
-      <option value="all">🌟 Tất cả ({units.length} chương)</option>
+      <option value="all">Tất cả ({units.length} chương)</option>
       {units.map((u) => (
         <option key={u.id} value={u.id}>
           {u.badge}: {u.title.split(':')[1]?.trim() || u.title}
@@ -441,6 +497,7 @@ export const MinigameArena: React.FC<MinigameArenaProps> = ({
   useEffect(() => {
     if (!activeGame || activeGame === 'fishing' || activeGame === 'plane') return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (showQuizSettings) return;
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -691,7 +748,7 @@ export const MinigameArena: React.FC<MinigameArenaProps> = ({
         </div>
         <div className="result-actions">
           <button className="btn btn-mint" onClick={() => startGame(activeGame)}>
-            <RotateCcw size={18} /> Chơi ván nữa <kbd className="btn-kbd">Enter</kbd>
+            <RotateCcw size={18} /> Chơi ván nữa <kbd className="btn-kbd kbd-desktop">Enter</kbd>
           </button>
           <button className="btn btn-purple" onClick={() => setActiveGame(null)}>
             <ArrowLeft size={18} /> Chọn trò khác
@@ -708,44 +765,86 @@ export const MinigameArena: React.FC<MinigameArenaProps> = ({
   return (
     <div className="arena-container">
       <div className="arena-top">
-        <button className="btn-ghost" onClick={() => setActiveGame(null)}>
-          <ArrowLeft size={18} /> Thoát
-        </button>
-        <select
-          className="unit-scope-select"
-          value={selectedUnitId}
-          onChange={(e) => handleSwitchUnitInGame(e.target.value)}
-          aria-label="Đổi chương đang ôn"
-          title="Đổi Unit đang ôn ngay lập tức"
+        <button
+          type="button"
+          className="btn-ghost arena-exit-btn"
+          onClick={() => {
+            setShowQuizSettings(false);
+            setActiveGame(null);
+          }}
         >
-          {renderUnitOptions()}
-        </select>
-        <div className="quiz-limit-group quiz-limit-group--compact" role="group" aria-label="Số lượng câu">
-          {([10, 20, 'all'] as QuizLimit[]).map((lim) => (
-            <button
-              key={String(lim)}
-              type="button"
-              className={`quiz-limit-pill ${quizLimit === lim ? 'active' : ''}`}
-              onClick={() => handleSelectQuizLimit(lim)}
-              title={`Chơi ${lim === 'all' ? 'toàn bộ câu hỏi' : `${lim} câu`}`}
-            >
-              {lim === 'all' ? 'Full' : `${lim} câu`}
-            </button>
-          ))}
-        </div>
+          <ArrowLeft size={16} />
+          <span>Thoát</span>
+        </button>
+
         <div className="progress-wrap">
           <div className="bar-track">
             <div className="bar-fill xp-fill" style={{ width: `${progressPct}%` }} />
           </div>
           <span className="progress-text">
-            Câu {index + 1}/{questions.length}
+            {index + 1}/{questions.length}
           </span>
         </div>
+
         {combo >= 2 && (
           <span className="combo-badge">
-            <Sparkles size={14} /> Combo x{combo}!
+            <Sparkles size={13} /> x{combo}
           </span>
         )}
+
+        <div className="arena-settings-wrap" ref={settingsRef}>
+          <button
+            type="button"
+            className={`arena-settings-btn ${showQuizSettings ? 'is-open' : ''}`}
+            aria-label="Tùy chọn bài làm"
+            aria-expanded={showQuizSettings}
+            onClick={() => {
+              playSound('pop');
+              setShowQuizSettings((s) => !s);
+            }}
+          >
+            <Settings2 size={16} />
+          </button>
+
+          {showQuizSettings && (
+            <div className="arena-settings-popover" role="dialog" aria-label="Tùy chọn bài làm">
+              <div className="arena-pop-section">
+                <label className="arena-pop-label" htmlFor="arena-unit-select">
+                  Phạm vi chương
+                </label>
+                <select
+                  id="arena-unit-select"
+                  className="unit-scope-select arena-pop-select"
+                  value={selectedUnitId}
+                  onChange={(e) => {
+                    setShowQuizSettings(false);
+                    handleSwitchUnitInGame(e.target.value);
+                  }}
+                >
+                  {renderUnitOptions()}
+                </select>
+              </div>
+              <div className="arena-pop-section">
+                <span className="arena-pop-label">Số lượng câu</span>
+                <div className="quiz-limit-group" role="group" aria-label="Số lượng câu">
+                  {([10, 20, 'all'] as QuizLimit[]).map((lim) => (
+                    <button
+                      key={String(lim)}
+                      type="button"
+                      className={`quiz-limit-pill ${quizLimit === lim ? 'active' : ''}`}
+                      onClick={() => {
+                        setShowQuizSettings(false);
+                        handleSelectQuizLimit(lim);
+                      }}
+                    >
+                      {lim === 'all' ? 'Full' : `${lim} câu`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="card question-card">
@@ -753,11 +852,25 @@ export const MinigameArena: React.FC<MinigameArenaProps> = ({
           <span className="tag-badge">{q.tag}</span>
           {q.speakText && (!q.hideAudioBeforeAnswer || selectedOpt !== null) && (
             <div className="fc-audio-group">
-              <button className="btn-audio" onClick={() => speakEnglish(q.speakText!, 'normal')} title="Nghe chuẩn (Phím H)">
-                <Volume2 size={17} /> Nghe <kbd>H</kbd>
+              <button
+                type="button"
+                className="btn-audio"
+                onClick={() => speakEnglish(q.speakText!, 'normal')}
+                title="Nghe chuẩn (Phím H)"
+              >
+                <Volume2 size={16} />
+                <span>Nghe</span>
+                <kbd className="kbd-desktop">H</kbd>
               </button>
-              <button className="btn-audio slow" onClick={() => speakEnglish(q.speakText!, 'slow')} title="Đọc chậm (Phím G)">
-                🐢 <kbd>G</kbd>
+              <button
+                type="button"
+                className="btn-audio slow"
+                onClick={() => speakEnglish(q.speakText!, 'slow')}
+                title="Đọc chậm (Phím G)"
+              >
+                <Gauge size={16} />
+                <span>Chậm</span>
+                <kbd className="kbd-desktop">G</kbd>
               </button>
             </div>
           )}
@@ -798,15 +911,15 @@ export const MinigameArena: React.FC<MinigameArenaProps> = ({
           <div className={`feedback-box ${selectedOpt === q.answerIndex ? 'ok' : 'err'}`}>
             <div className="feedback-title">
               {selectedOpt === q.answerIndex ? (
-                <><CheckCircle2 size={20} /> Chính xác! Bé Chibi thích mê ✨</>
+                <><CheckCircle2 size={18} /> Chính xác</>
               ) : (
-                <><XCircle size={20} /> Suýt đúng rồi! Ghi nhớ mẹo này nhé:</>
+                <><XCircle size={18} /> Chưa đúng — xem mẹo ghi nhớ</>
               )}
             </div>
             <p className="feedback-text">{q.explanation}</p>
-            <button className="btn btn-pink" onClick={handleNext}>
-              {index + 1 >= questions.length ? 'Xem phần thưởng 🏆' : 'Câu tiếp theo →'}
-              <kbd className="btn-kbd">Enter</kbd>
+            <button type="button" className="btn btn-pink feedback-next-btn" onClick={handleNext}>
+              <span>{index + 1 >= questions.length ? 'Xem phần thưởng' : 'Câu tiếp theo →'}</span>
+              <kbd className="btn-kbd kbd-desktop">Enter</kbd>
             </button>
           </div>
         )}
