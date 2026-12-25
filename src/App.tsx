@@ -1,11 +1,22 @@
-import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Gamepad2, Home, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  Coins,
+  Cookie,
+  Gamepad2,
+  Home,
+  PawPrint,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { DEFAULT_UNITS } from './data/units';
 import type { FishdexMap, MinigameType, PetState, SrsMap, UnitData } from './types';
 import { isSfxMuted, setSfxMuted, subscribeMute } from './utils/sound';
 import {
   applyXpGain,
   calculateSessionSnacks,
+  countDueReviews,
   loadCustomUnits,
   loadFishdex,
   loadPetState,
@@ -16,9 +27,10 @@ import {
   saveSrsMap,
   updateSrsEntry,
 } from './utils/storage';
-import { PetHome } from './components/PetHome';
+import { PetHome, type PetHomeHandle } from './components/PetHome';
 import { MinigameArena } from './components/MinigameArena';
 import { StudyManager } from './components/StudyManager';
+import { WelcomeIntro } from './components/WelcomeIntro';
 import type { FlashcardRating } from './components/FlashcardDeck';
 import './App.css';
 
@@ -43,12 +55,33 @@ export function App() {
   const [quickGameLaunch, setQuickGameLaunch] = useState<MinigameType | null>(null);
   const [isPlayingGame, setIsPlayingGame] = useState(false);
   const [muted, setMuted] = useState<boolean>(() => isSfxMuted());
+  const [showWelcome, setShowWelcome] = useState<boolean>(true);
+  const [homeRevealPhase, setHomeRevealPhase] = useState<'pre' | 'revealing' | 'done'>('pre');
+  const petHomeRef = useRef<PetHomeHandle | null>(null);
 
   useEffect(() => {
     return subscribeMute(setMuted);
   }, []);
 
+  useEffect(() => {
+    if (homeRevealPhase !== 'revealing') return;
+    const timer = window.setTimeout(() => {
+      setHomeRevealPhase('done');
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [homeRevealPhase]);
+
   const allUnits = useMemo(() => [...DEFAULT_UNITS, ...customUnits], [customUnits]);
+
+  const dueCount = useMemo(() => {
+    const validIds = allUnits.flatMap((u) => [
+      ...u.vocab.map((v) => v.id),
+      ...u.grammar.map((g) => g.id),
+      ...u.posItems.map((p) => p.id),
+      ...u.ipaItems.map((i) => i.id),
+    ]);
+    return countDueReviews(srs, validIds);
+  }, [allUnits, srs]);
 
   useEffect(() => {
     savePetState(pet);
@@ -127,8 +160,37 @@ export function App() {
     }
   };
 
+  const revealClass =
+    homeRevealPhase === 'pre'
+      ? 'app-shell--welcome-pre'
+      : homeRevealPhase === 'revealing'
+        ? 'app-shell--welcome-reveal'
+        : '';
+
+  const handleReplayWelcome = () => {
+    setTab('home');
+    setIsPlayingGame(false);
+    setQuickGameLaunch(null);
+    setHomeRevealPhase('pre');
+    setShowWelcome(true);
+  };
+
   return (
-    <div className={`app-shell ${isFullStageGame ? 'app-shell--playing' : ''}`}>
+    <>
+      {showWelcome && (
+        <WelcomeIntro
+          petName={pet.name}
+          petLevel={pet.level}
+          dueCount={dueCount}
+          streak={pet.streak}
+          onRevealStart={() => {
+            setHomeRevealPhase('revealing');
+            petHomeRef.current?.triggerWelcome();
+          }}
+          onDone={() => setShowWelcome(false)}
+        />
+      )}
+      <div className={`app-shell ${isFullStageGame ? 'app-shell--playing' : ''} ${revealClass}`}>
       {/* Top Navbar */}
       <header className="top-nav">
         <div
@@ -143,16 +205,22 @@ export function App() {
           role="button"
           tabIndex={0}
         >
-          <span className="brand-logo">🐾</span>
+          <span className="brand-logo" aria-hidden="true">
+            <PawPrint size={18} strokeWidth={1.75} />
+          </span>
           <div>
             <h1>Mochi TOEIC 450</h1>
-            <span className="brand-sub">Làng Chibi Học Từ & Ngữ Pháp</span>
+            <span className="brand-sub">Luyện từ vựng & ngữ pháp</span>
           </div>
         </div>
 
         <nav className="top-nav-tabs" aria-label="Điều hướng chính">
-          <button type="button" className={tab === 'home' ? 'active' : ''} onClick={() => navigateTab('home')}>
-            <Home size={17} />
+          <button
+            type="button"
+            className={tab === 'home' ? 'active' : ''}
+            onClick={() => navigateTab('home')}
+          >
+            <Home size={16} strokeWidth={1.6} />
             <span>Nhà Chibi</span>
           </button>
           <button
@@ -164,26 +232,45 @@ export function App() {
               setTab('play');
             }}
           >
-            <Gamepad2 size={17} />
+            <Gamepad2 size={16} strokeWidth={1.6} />
             <span>Minigame</span>
           </button>
-          <button type="button" className={tab === 'study' ? 'active' : ''} onClick={() => navigateTab('study')}>
-            <BookOpen size={17} />
-            <span>Sổ tay & Nhập bài</span>
+          <button
+            type="button"
+            className={tab === 'study' ? 'active' : ''}
+            onClick={() => navigateTab('study')}
+          >
+            <BookOpen size={16} strokeWidth={1.6} />
+            <span>Sổ tay</span>
           </button>
         </nav>
 
         <div className="top-resources">
-          <span className="res-pill coins" title="Xu tích lũy">🪙 {pet.coins}</span>
-          <span className="res-pill snacks" title="Bánh cho thú cưng">🍪 {pet.snacks}</span>
+          <span className="res-pill coins" title="Xu tích lũy">
+            <Coins size={15} strokeWidth={1.6} />
+            <span>{pet.coins}</span>
+          </span>
+          <span className="res-pill snacks" title="Bánh cho thú cưng">
+            <Cookie size={15} strokeWidth={1.6} />
+            <span>{pet.snacks}</span>
+          </span>
           <button
             type="button"
-            className={`res-pill mute-pill ${muted ? 'is-muted' : ''}`}
+            className="res-pill icon-btn"
+            onClick={handleReplayWelcome}
+            title="Xem lại màn chào"
+            aria-label="Xem lại màn chào"
+          >
+            <RotateCcw size={15} strokeWidth={1.6} />
+          </button>
+          <button
+            type="button"
+            className={`res-pill icon-btn mute-pill ${muted ? 'is-muted' : ''}`}
             onClick={() => setSfxMuted(!muted)}
             title={muted ? 'Bật âm thanh (SFX & phát âm)' : 'Tắt âm thanh toàn cục (SFX & phát âm)'}
             aria-label={muted ? 'Bật âm thanh toàn cục' : 'Tắt âm thanh toàn cục'}
           >
-            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+            {muted ? <VolumeX size={15} strokeWidth={1.6} /> : <Volume2 size={15} strokeWidth={1.6} />}
           </button>
         </div>
       </header>
@@ -192,6 +279,7 @@ export function App() {
       <main className="main-content">
         {tab === 'home' && (
           <PetHome
+            ref={petHomeRef}
             pet={pet}
             srs={srs}
             units={allUnits}
@@ -255,7 +343,7 @@ export function App() {
       {!isFullStageGame && (
         <nav className="bottom-nav" aria-label="Điều hướng chính">
           <button type="button" className={tab === 'home' ? 'active' : ''} onClick={() => navigateTab('home')}>
-            <Home size={19} />
+            <Home size={18} strokeWidth={1.6} />
             <span>Nhà Chibi</span>
           </button>
           <button
@@ -267,16 +355,17 @@ export function App() {
               setTab('play');
             }}
           >
-            <Gamepad2 size={19} />
+            <Gamepad2 size={18} strokeWidth={1.6} />
             <span>Minigame</span>
           </button>
           <button type="button" className={tab === 'study' ? 'active' : ''} onClick={() => navigateTab('study')}>
-            <BookOpen size={19} />
+            <BookOpen size={18} strokeWidth={1.6} />
             <span>Sổ tay</span>
           </button>
         </nav>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 

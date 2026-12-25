@@ -1,12 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Cookie,
+  Fish,
   Flame,
   Heart,
+  Plane,
   Play,
   ShoppingBag,
-  Sparkles,
   Star,
   Trophy,
 } from 'lucide-react';
@@ -29,7 +30,12 @@ import {
 import { playSound } from '../utils/sound';
 import { PetStage3D, type PetStage3DHandle } from './pet3d/PetStage3D';
 import { ShopUI } from './pet3d/ShopUI';
+import { getWelcomeGreeting } from '../utils/welcomeGreeting';
 import type { PetInteractionZone } from './pet3d/PetController';
+
+export interface PetHomeHandle {
+  triggerWelcome: () => void;
+}
 
 interface PetHomeProps {
   pet: PetState;
@@ -42,16 +48,20 @@ interface PetHomeProps {
   onQuickPlay: (game: MinigameType) => void;
 }
 
-export const PetHome: React.FC<PetHomeProps> = ({
-  pet,
-  srs,
-  units,
-  selectedUnitId,
-  onSelectUnit,
-  onUpdatePet,
-  onGoToPlay,
-  onQuickPlay,
-}) => {
+export const PetHome = React.forwardRef<PetHomeHandle, PetHomeProps>(
+  (
+    {
+      pet,
+      srs,
+      units,
+      selectedUnitId,
+      onSelectUnit,
+      onUpdatePet,
+      onGoToPlay,
+      onQuickPlay,
+    },
+    ref
+  ) => {
   const [reactionMood, setReactionMood] = useState<PetMood | null>(null);
   const [floatingText, setFloatingText] = useState<string | null>(null);
   const [showShop, setShowShop] = useState(false);
@@ -107,7 +117,7 @@ export const PetHome: React.FC<PetHomeProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showShop, previewItem]);
 
-  const triggerBubble = (msg: string, nextMood: PetMood = 'excited') => {
+  const triggerBubble = (msg: string, nextMood: PetMood = 'excited', durationMs = 1900) => {
     if (bubbleTimerRef.current) {
       window.clearTimeout(bubbleTimerRef.current);
     }
@@ -116,13 +126,29 @@ export const PetHome: React.FC<PetHomeProps> = ({
     bubbleTimerRef.current = window.setTimeout(() => {
       setFloatingText(null);
       setReactionMood(null);
-    }, 1900);
+    }, durationMs);
   };
+
+  useEffect(() => {
+    return () => {
+      if (bubbleTimerRef.current) {
+        window.clearTimeout(bubbleTimerRef.current);
+      }
+    };
+  }, []);
+
+  useImperativeHandle(ref, () => ({
+    triggerWelcome: () => {
+      const latestGreeting = getWelcomeGreeting(pet.name, dueCount, pet.streak);
+      stageRef.current?.triggerWelcome();
+      triggerBubble(latestGreeting.bubbleText, 'excited', 4500);
+    },
+  }));
 
   const handleFeed = () => {
     if (pet.snacks <= 0) {
       playSound('wrong');
-      triggerBubble('Hết bánh rồi! Chơi minigame kiếm thêm nhé 🍪', 'hungry');
+      triggerBubble('Hết bánh rồi. Chơi minigame để nhận thêm bánh', 'hungry');
       return;
     }
     playSound('eat');
@@ -140,25 +166,25 @@ export const PetHome: React.FC<PetHomeProps> = ({
         level: newLevel,
       };
     });
-    triggerBubble('Ngon quá đi! +25 XP 💖', 'excited');
+    triggerBubble('Ngon quá · +25 XP', 'excited');
   };
 
   const handlePet3DInteract = (zone: PetInteractionZone) => {
     playSound('pop');
     if (zone === 'head') {
       const patQuotes = [
-        'Hihi thích được xoa đầu quá đi! 💖',
-        'Ấm áp quá~ Ôn thêm 5 từ TOEIC cùng mình nha! ✨',
-        'Gừ gừ~ Nhớ mẹo: the + Noun + of nha! 🥰',
-        'Yêu bạn nhất luôn! Hôm nay giữ vững Streak nhé! 💕',
+        'Thích được xoa đầu quá',
+        'Ôn thêm 5 từ TOEIC cùng mình nhé',
+        'Mẹo nhỏ: the + Noun + of',
+        'Giữ vững chuỗi học hôm nay nhé',
       ];
       triggerBubble(patQuotes[Math.floor(Math.random() * patQuotes.length)], 'excited');
     } else {
       const pokeQuotes = [
-        'Ối! Giật cả mình, nhột quá đi! 😆',
-        'Ú òa! Bật nhảy tập thể dục chuẩn bị giải Part 5! 🐾',
-        'Hehe cù lét hả? Vào Câu Cá Từ Vựng kiếm xu thôi! 🎣',
-        'Boing!! Năng lượng tràn trề 100%! ⚡',
+        'Giật cả mình, nhột quá đi',
+        'Khởi động chút rồi giải Part 5 nào',
+        'Vào Câu cá từ vựng để kiếm xu nhé',
+        'Sẵn sàng cho phiên học mới',
       ];
       triggerBubble(pokeQuotes[Math.floor(Math.random() * pokeQuotes.length)], 'thinking');
     }
@@ -189,7 +215,7 @@ export const PetHome: React.FC<PetHomeProps> = ({
     }
     if (pet.coins < item.price) {
       playSound('wrong');
-      triggerBubble(`Cần thêm ${item.price - pet.coins} xu nữa để mua ${item.name}! 🪙`, 'thinking');
+      triggerBubble(`Cần thêm ${item.price - pet.coins} xu nữa để mua ${item.name}`, 'thinking');
       return;
     }
     playSound('levelup');
@@ -209,7 +235,7 @@ export const PetHome: React.FC<PetHomeProps> = ({
         equippedHat: nextMap.socketHeadTop || nextMap.socketFace || null,
       };
     });
-    triggerBubble(`Tuyệt vời! Đã sắm & mặc "${item.name}" ✨`, 'excited');
+    triggerBubble(`Đã sắm và mặc "${item.name}"`, 'excited');
   };
 
   return (
@@ -225,15 +251,15 @@ export const PetHome: React.FC<PetHomeProps> = ({
                 <p className="pet-title">{getEvolutionTitle(pet.level)}</p>
               </div>
             </div>
-            <div className="streak-pill" title="Streak — Chuỗi ngày học liên tiếp">
-              <Flame size={15} />
-              <span>Streak: {pet.streak} ngày</span>
+            <div className="streak-pill" title="Chuỗi ngày học liên tiếp">
+              <Flame size={15} strokeWidth={1.6} />
+              <span>Chuỗi {pet.streak} ngày</span>
             </div>
           </div>
 
           <div className="room-xp-strip" title={`Kinh nghiệm: ${pet.xp} / ${nextXp} XP`}>
             <span className="room-xp-label">
-              <Star size={13} />
+              <Star size={14} strokeWidth={1.6} />
               XP
             </span>
             <div className="bar-track bar-track--slim">
@@ -260,8 +286,8 @@ export const PetHome: React.FC<PetHomeProps> = ({
         <div className="room-footer">
           <div className="hunger-inline">
             <span className="hunger-label">
-              <Heart size={13} />
-              Độ no & Vui vẻ
+              <Heart size={14} strokeWidth={1.6} />
+              Độ no & vui vẻ
             </span>
             <div className="bar-track bar-track--slim">
               <div className="bar-fill hunger-fill" style={{ width: `${pet.hunger}%` }} />
@@ -271,8 +297,8 @@ export const PetHome: React.FC<PetHomeProps> = ({
 
           <div className="pet-actions">
             <button type="button" className="btn btn-soft-pink" onClick={handleFeed}>
-              <Cookie size={17} />
-              Cho ăn bánh ({pet.snacks})
+              <Cookie size={16} strokeWidth={1.6} />
+              <span>Cho ăn bánh ({pet.snacks})</span>
             </button>
             <button
               type="button"
@@ -283,8 +309,8 @@ export const PetHome: React.FC<PetHomeProps> = ({
                 setShowShop((s) => !s);
               }}
             >
-              <ShoppingBag size={17} />
-              {showShop ? 'Đóng Cửa Hàng' : 'Cửa Hàng & Tủ Đồ 3D'}
+              <ShoppingBag size={16} strokeWidth={1.6} />
+              <span>{showShop ? 'Đóng cửa hàng' : 'Cửa hàng 3D'}</span>
             </button>
           </div>
         </div>
@@ -317,29 +343,25 @@ export const PetHome: React.FC<PetHomeProps> = ({
         ) : (
           <>
             {/* Hero Card: Due Review & Single Primary CTA */}
-            <div className={`card home-hero-card ${dueCount > 0 ? 'has-due' : ''}`}>
-              <div className="hero-eyebrow">
-                <Sparkles size={14} />
-                <span>{dueCount > 0 ? 'Nhiệm vụ ngay lúc này' : 'Sẵn sàng chinh phục'}</span>
-              </div>
-
-              <div className="hero-main-row">
-                <div>
-                  <h3 className="hero-title">
-                    {dueCount > 0 ? `${dueCount} mục đang chờ ôn` : 'Tuyệt vời! Đã sạch Due Review'}
-                  </h3>
-                  <p className="hero-desc">
-                    {dueCount > 0
-                      ? 'Ôn nhanh theo lịch SRS để giữ trí nhớ sâu & nhận thêm bánh thưởng.'
-                      : 'Học thêm từ mới hoặc vào minigame để kiếm xu mua phụ kiện 3D cho bé.'}
-                  </p>
-                </div>
-                {dueCount > 0 && (
-                  <div className="hero-due-badge" aria-hidden="true">
-                    <span className="hero-due-num">{dueCount}</span>
-                    <span className="hero-due-lbl">Due</span>
-                  </div>
-                )}
+            <div className="card home-hero-card">
+              <div className="hero-content">
+                <span className="hero-kicker">
+                  {dueCount > 0 ? 'Ôn tập đến hạn' : 'Trạng thái ôn tập'}
+                </span>
+                <h3 className="hero-title">
+                  {dueCount > 0 ? (
+                    <>
+                      <span className="hero-due-count">{dueCount}</span> mục cần ôn hôm nay
+                    </>
+                  ) : (
+                    'Đã hoàn thành mục đến hạn'
+                  )}
+                </h3>
+                <p className="hero-desc">
+                  {dueCount > 0
+                    ? 'Lịch SRS ưu tiên từ dễ quên giúp nhớ lâu và nhận thêm bánh thưởng'
+                    : 'Học thêm từ mới hoặc chơi minigame để tích xu mua phụ kiện 3D'}
+                </p>
               </div>
 
               <button
@@ -347,20 +369,20 @@ export const PetHome: React.FC<PetHomeProps> = ({
                 className="btn btn-primary-cta full-width"
                 onClick={() => onGoToPlay(dueCount > 0)}
               >
-                <Play size={18} fill="currentColor" />
-                {dueCount > 0 ? `Ôn ngay ${dueCount} mục Due Review 🔥` : 'Chơi ngay ✨'}
+                <Play size={16} strokeWidth={1.8} fill="currentColor" />
+                <span>{dueCount > 0 ? 'Bắt đầu ôn tập' : 'Luyện tập ngay'}</span>
               </button>
 
               {/* Compact Mini Stats Strip */}
               <div className="mini-stats-strip">
                 <div className="mini-stat">
-                  <Check size={14} className="mini-stat-icon ok" />
+                  <Check size={15} strokeWidth={1.6} className="mini-stat-icon ok" />
                   <span>Câu đúng</span>
                   <strong>{pet.totalCorrect}</strong>
                 </div>
                 <span className="mini-stat-divider" aria-hidden="true" />
                 <div className="mini-stat">
-                  <Trophy size={14} className="mini-stat-icon mastery" />
+                  <Trophy size={15} strokeWidth={1.6} className="mini-stat-icon mastery" />
                   <span>Thành thạo</span>
                   <strong>{masteredCount}</strong>
                 </div>
@@ -370,7 +392,7 @@ export const PetHome: React.FC<PetHomeProps> = ({
             {/* Quick Play Card: 1-Click Direct Launch */}
             <div className="card quick-play-card">
               <div className="quick-play-header">
-                <h3 className="section-title">Chơi nhanh 1 chạm</h3>
+                <h3 className="section-title">Chơi nhanh</h3>
                 <select
                   className="unit-scope-select"
                   value={selectedUnitId}
@@ -381,7 +403,7 @@ export const PetHome: React.FC<PetHomeProps> = ({
                   aria-label="Chọn chương cho Chơi nhanh"
                   title="Chọn Unit muốn ôn hoặc chọn Tất cả"
                 >
-                  <option value="all">🌟 Tất cả ({units.length} chương)</option>
+                  <option value="all">Tất cả ({units.length} chương)</option>
                   {units.map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.badge}: {u.title.split(':')[1]?.trim() || u.title}
@@ -395,10 +417,12 @@ export const PetHome: React.FC<PetHomeProps> = ({
                   className="quick-play-btn quick-play-btn--fishing"
                   onClick={() => onQuickPlay('fishing')}
                 >
-                  <span className="quick-play-emoji">🎣</span>
+                  <span className="quick-play-icon" aria-hidden="true">
+                    <Fish size={18} strokeWidth={1.6} />
+                  </span>
                   <span className="quick-play-info">
-                    <strong>Câu Cá Từ Vựng</strong>
-                    <span>Gõ từ • Sưu tầm cá hiếm</span>
+                    <strong>Câu cá từ vựng</strong>
+                    <span>Gõ từ · Sưu tầm cá hiếm</span>
                   </span>
                 </button>
                 <button
@@ -406,10 +430,12 @@ export const PetHome: React.FC<PetHomeProps> = ({
                   className="quick-play-btn quick-play-btn--plane"
                   onClick={() => onQuickPlay('plane')}
                 >
-                  <span className="quick-play-emoji">🚀</span>
+                  <span className="quick-play-icon" aria-hidden="true">
+                    <Plane size={18} strokeWidth={1.6} />
+                  </span>
                   <span className="quick-play-info">
-                    <strong>Bay Máy Bay Bắn Chữ</strong>
-                    <span>ZType 60fps • Phản xạ nhanh</span>
+                    <strong>Bay máy bay bắn chữ</strong>
+                    <span>Bắn chữ 60fps · Phản xạ nhanh</span>
                   </span>
                 </button>
               </div>
@@ -419,4 +445,6 @@ export const PetHome: React.FC<PetHomeProps> = ({
       </aside>
     </div>
   );
-};
+});
+
+PetHome.displayName = 'PetHome';

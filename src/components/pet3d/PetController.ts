@@ -28,6 +28,7 @@ interface MountedAccessory {
 }
 
 const DEFAULT_CAM_POS = new THREE.Vector3(0, 1.18, 3.25);
+const WELCOME_CAM_POS = new THREE.Vector3(0.35, 1.48, 3.95);
 const DEFAULT_TARGET = new THREE.Vector3(0, 0.76, 0);
 
 function createContactShadowTexture(): THREE.CanvasTexture {
@@ -99,25 +100,32 @@ export class PetController {
   private jumpVel = 0;
   private squashAmount = 0; // >0 squash down, <0 stretch up
 
-  // Camera reset smooth lerp
+  // Camera reset & welcome choreography
   private resettingCamera = false;
+  private welcomeCamActive = false;
+  private welcomeCamTime = 0;
+  private readonly welcomeCamDuration = 0.85;
+  private lastCameraMoved = false;
 
   // Floating 3D heart particles
   private hearts: HeartParticle[] = [];
 
   private onInteract?: (zone: PetInteractionZone) => void;
+  private onCameraMovedChange?: (moved: boolean) => void;
 
   constructor(
     container: HTMLElement,
     initialPetType: PetType,
     initialMood: PetMood,
     initialEquipped: EquippedItemsMap,
-    onInteract?: (zone: PetInteractionZone) => void
+    onInteract?: (zone: PetInteractionZone) => void,
+    onCameraMovedChange?: (moved: boolean) => void
   ) {
     this.container = container;
     this.currentPetType = initialPetType;
     this.baseMood = initialMood;
     this.onInteract = onInteract;
+    this.onCameraMovedChange = onCameraMovedChange;
 
     // 1. Scene & Camera
     this.scene = new THREE.Scene();
@@ -241,6 +249,7 @@ export class PetController {
     this.controls.addEventListener('start', () => {
       this.isOrbitDragging = true;
       this.resettingCamera = false;
+      this.welcomeCamActive = false;
     });
     this.controls.addEventListener('end', () => {
       this.isOrbitDragging = false;
@@ -341,6 +350,25 @@ export class PetController {
     this.squashAmount = -0.1;
     this.petModel.setExpression('happy');
     this.spawnHearts(8);
+  }
+
+  public triggerWelcomeEntrance() {
+    this.camera.position.copy(WELCOME_CAM_POS);
+    this.controls.target.copy(DEFAULT_TARGET);
+    this.controls.update();
+
+    this.welcomeCamActive = true;
+    this.welcomeCamTime = 0;
+    this.resettingCamera = false;
+
+    this.overrideExpression = 'happy';
+    this.overrideExprTimer = 2.2;
+    this.patTimer = 1.6;
+    this.earPerk = 0.75;
+    this.jumpVel = 2.45;
+    this.squashAmount = -0.14;
+    this.petModel.setExpression('happy');
+    this.spawnHearts(6);
   }
 
   public resetCameraView() {
@@ -477,8 +505,18 @@ export class PetController {
     this.lastTime = now;
     this.elapsed += dt;
 
-    // 1. Smooth Camera Reset if active
-    if (this.resettingCamera) {
+    // 1. Welcome Dolly-In or Smooth Camera Reset if active
+    if (this.welcomeCamActive) {
+      this.welcomeCamTime += dt;
+      const t = Math.min(1, this.welcomeCamTime / this.welcomeCamDuration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      this.camera.position.lerpVectors(WELCOME_CAM_POS, DEFAULT_CAM_POS, eased);
+      this.controls.target.copy(DEFAULT_TARGET);
+      if (t >= 1) {
+        this.camera.position.copy(DEFAULT_CAM_POS);
+        this.welcomeCamActive = false;
+      }
+    } else if (this.resettingCamera) {
       const alpha = 1 - Math.exp(-8 * dt);
       this.camera.position.lerp(DEFAULT_CAM_POS, alpha);
       this.controls.target.lerp(DEFAULT_TARGET, alpha);
@@ -486,9 +524,21 @@ export class PetController {
         this.camera.position.copy(DEFAULT_CAM_POS);
         this.controls.target.copy(DEFAULT_TARGET);
         this.resettingCamera = false;
+        if (this.lastCameraMoved) {
+          this.lastCameraMoved = false;
+          this.onCameraMovedChange?.(false);
+        }
       }
     }
     this.controls.update();
+
+    if (!this.welcomeCamActive && !this.resettingCamera) {
+      const moved = this.camera.position.distanceTo(DEFAULT_CAM_POS) > 0.14;
+      if (moved !== this.lastCameraMoved) {
+        this.lastCameraMoved = moved;
+        this.onCameraMovedChange?.(moved);
+      }
+    }
 
     // 2. Expression Override Countdown
     if (this.overrideExpression) {

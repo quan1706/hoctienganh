@@ -1,4 +1,4 @@
-import React, { useEffect, useImperativeHandle, useRef } from 'react';
+import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import type { EquippedItemsMap, PetMood, PetType } from '../../types';
 import { PetController, type PetInteractionZone } from './PetController';
@@ -6,6 +6,7 @@ import { PetController, type PetInteractionZone } from './PetController';
 export interface PetStage3DHandle {
   triggerFeed: () => void;
   resetCamera: () => void;
+  triggerWelcome: () => void;
 }
 
 interface PetStage3DProps {
@@ -22,14 +23,24 @@ export const PetStage3D = React.forwardRef<PetStage3DHandle, PetStage3DProps>(
     const mountRef = useRef<HTMLDivElement | null>(null);
     const controllerRef = useRef<PetController | null>(null);
     const onInteractRef = useRef(onInteract);
+    const [isCameraMoved, setIsCameraMoved] = useState(false);
+    const [hintFaded, setHintFaded] = useState(false);
 
     useEffect(() => {
       onInteractRef.current = onInteract;
     }, [onInteract]);
 
+    useEffect(() => {
+      const timer = window.setTimeout(() => {
+        setHintFaded(true);
+      }, 5500);
+      return () => window.clearTimeout(timer);
+    }, []);
+
     useImperativeHandle(ref, () => ({
       triggerFeed: () => controllerRef.current?.triggerFeedCelebration(),
       resetCamera: () => controllerRef.current?.resetCameraView(),
+      triggerWelcome: () => controllerRef.current?.triggerWelcomeEntrance(),
     }));
 
     // Mount WebGL controller once
@@ -42,7 +53,14 @@ export const PetStage3D = React.forwardRef<PetStage3DHandle, PetStage3DProps>(
         petType,
         mood,
         equippedItems,
-        (zone) => onInteractRef.current?.(zone)
+        (zone) => {
+          setHintFaded(true);
+          onInteractRef.current?.(zone);
+        },
+        (moved) => {
+          setIsCameraMoved(moved);
+          if (moved) setHintFaded(true);
+        }
       );
       controllerRef.current = ctrl;
 
@@ -70,13 +88,8 @@ export const PetStage3D = React.forwardRef<PetStage3DHandle, PetStage3DProps>(
 
     return (
       <div className="pet-stage-3d-wrap">
-        {/* Soft pastel ambient backdrop behind transparent WebGL canvas */}
-        <div className="pet-stage-3d-backdrop" aria-hidden="true">
-          <span className="stage-cloud stage-cloud--1" />
-          <span className="stage-cloud stage-cloud--2" />
-          <span className="stage-sparkle stage-sparkle--1">✦</span>
-          <span className="stage-sparkle stage-sparkle--2">✦</span>
-        </div>
+        {/* Clean sunlit studio backdrop so the 3D pet carries the richness */}
+        <div className="pet-stage-3d-backdrop" aria-hidden="true" />
 
         {/* WebGL Mount Container */}
         <div ref={mountRef} className="pet-stage-3d-canvas" />
@@ -87,25 +100,27 @@ export const PetStage3D = React.forwardRef<PetStage3DHandle, PetStage3DProps>(
         {/* Live Try-on Badge on top-left of Stage */}
         {tryingItemName && (
           <div className="stage-tryon-pill">
-            ✨ Đang thử: <strong>{tryingItemName}</strong>
+            Đang thử: <strong>{tryingItemName}</strong>
           </div>
         )}
 
-        {/* Reset Camera View Button */}
+        {/* Reset Camera View Button — visible only after rotating/zooming */}
         <button
           type="button"
-          className="stage-reset-cam-btn"
+          className={`stage-reset-cam-btn ${isCameraMoved ? 'is-visible' : 'is-hidden'}`}
           onClick={() => controllerRef.current?.resetCameraView()}
           title="Đặt lại góc nhìn chính diện"
           aria-label="Đặt lại góc nhìn chính diện"
+          tabIndex={isCameraMoved ? 0 : -1}
+          aria-hidden={!isCameraMoved}
         >
-          <RotateCcw size={14} />
+          <RotateCcw size={14} strokeWidth={1.6} />
           <span>Reset góc nhìn</span>
         </button>
 
         {/* Bottom Interactive Hint */}
-        <div className="stage-3d-hint">
-          <span>🤚 Xoa đầu • 👉 Chọc thân • 🔄 Kéo xoay 360°</span>
+        <div className={`stage-3d-hint ${hintFaded ? 'is-faded' : ''}`}>
+          <span>Kéo xoay 360° · Chạm đầu hoặc thân để tương tác</span>
         </div>
       </div>
     );

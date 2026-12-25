@@ -1,33 +1,38 @@
 :root {
-  --bg: #fff8f3;
+  --bg: #fff8fc;
   --surface: #ffffff;
-  --surface-soft: #fcf7fa;
-  --ink: #3c2f3d;
-  --muted: #7a6b7c;
-  --pink: #ff7aa2;
-  --pink-dark: #e65583;
-  --pink-soft: #fff0f6;
-  --mint: #38c9b9;
-  --mint-dark: #25a798;
-  --mint-soft: #eefcf9;
-  --purple: #8b7bff;
-  --purple-dark: #6d5be6;
-  --purple-soft: #f2efff;
-  --amber: #ffb74d;
-  --amber-dark: #d98a1c;
-  --amber-soft: #fff6e6;
-  --border: #f2e4ea;
-  --border-subtle: rgba(114, 70, 96, 0.08);
+  --surface-soft: #f6f0fa;
+  --ink: #2b2135;
+  --ink-secondary: #5c4f69;
+  --muted: #7b6c8a;
+  --pink: #ff4d84;
+  --pink-dark: #d92b62;
+  --pink-soft: #ffe5ef;
+  --mint: #10b981;
+  --mint-dark: #059669;
+  --mint-soft: #dcfce7;
+  --purple: #7c3aed;
+  --purple-dark: #5b21b6;
+  --purple-soft: #ede9fe;
+  --amber: #f59e0b;
+  --amber-dark: #d97706;
+  --amber-soft: #fef3c7;
+  --sky: #0ea5e9;
+  --sky-dark: #0284c7;
+  --sky-soft: #e0f2fe;
+  --border: rgba(91, 52, 118, 0.14);
+  --border-subtle: rgba(91, 52, 118, 0.09);
 
-  --radius-sm: 12px;
-  --radius-md: 16px;
-  --radius-lg: 22px;
-  --radius-xl: 28px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
   --radius-pill: 999px;
 
-  --shadow: 0 10px 26px rgba(114, 70, 96, 0.08);
-  --shadow-soft: 0 4px 14px rgba(114, 70, 96, 0.06);
-  --shadow-float: 0 12px 32px rgba(74, 59, 71, 0.14);
+  --shadow: 0 4px 16px rgba(91, 52, 118, 0.07), 0 1px 2px rgba(91, 52, 118, 0.04);
+  --shadow-soft: 0 2px 8px rgba(91, 52, 118, 0.06);
+  --shadow-float: 0 12px 30px rgba(91, 52, 118, 0.14);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 * {
@@ -38,9 +43,11 @@
 
 body {
   font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background: radial-gradient(circle at top left, #ffeef5 0%, #fff8f3 45%, #eef9ff 100%);
+  background: linear-gradient(160deg, #ffeef7 0%, #fff9f2 48%, #e9f6ff 100%);
   color: var(--ink);
+  font-weight: 500;
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
 }
 
 button,

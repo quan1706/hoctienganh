@@ -183,10 +183,10 @@ export function calculateSessionSnacks(correct: number): number {
 }
 
 export function getEvolutionTitle(level: number): string {
-  if (level >= 6) return 'Chiến Thần TOEIC 450+ ✨';
-  if (level >= 4) return 'Chibi Học Giả 🎓';
-  if (level >= 2) return 'Chibi Chăm Chỉ 🌟';
-  return 'Chibi Tập Sự 🐣';
+  if (level >= 6) return 'Chiến thần TOEIC 450+';
+  if (level >= 4) return 'Chibi học giả';
+  if (level >= 2) return 'Chibi chăm chỉ';
+  return 'Chibi tập sự';
 }
 
 export function normalizeEquippedItems(
